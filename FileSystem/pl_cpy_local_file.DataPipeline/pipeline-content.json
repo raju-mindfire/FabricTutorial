@@ -1,0 +1,661 @@
+{
+  "properties": {
+    "description": "Copies files from E:\\DataFiles (on-prem gateway) into lh_nyc_taxi Files/<format>/, skipping files already loaded; logs to PipelineDB.",
+    "activities": [
+      {
+        "type": "Script",
+        "typeProperties": {
+          "scripts": [
+            {
+              "text": {
+                "value": "IF OBJECT_ID('dbo.PipelineAuditLog','U') IS NULL\nCREATE TABLE dbo.PipelineAuditLog (\n    LogType VARCHAR(20) NOT NULL, PipelineName VARCHAR(200) NULL, PipelineRunId VARCHAR(100) NOT NULL,\n    ParentPipelineName VARCHAR(200) NULL, ParentRunId VARCHAR(100) NULL, TriggerType VARCHAR(100) NULL,\n    TriggerName VARCHAR(200) NULL, ControlId BIGINT NULL, SourceSystem VARCHAR(200) NULL,\n    SourceSchema VARCHAR(200) NULL, SourceTable VARCHAR(200) NULL, TargetTable VARCHAR(200) NULL,\n    LoadType VARCHAR(50) NULL, WatermarkColumn VARCHAR(200) NULL, WatermarkValue VARCHAR(100) NULL,\n    FilterCondition VARCHAR(4000) NULL, SourceQuery VARCHAR(8000) NULL, ItemCount INT NULL,\n    Status VARCHAR(20) NOT NULL, StartTimeUtc DATETIME2(6) NOT NULL, EndTimeUtc DATETIME2(6) NULL,\n    DurationSeconds INT NULL, RowsRead BIGINT NULL, RowsCopied BIGINT NULL, RowsSkipped BIGINT NULL,\n    DataReadBytes BIGINT NULL, DataWrittenBytes BIGINT NULL, CopyDurationSeconds INT NULL,\n    ErrorMessage VARCHAR(8000) NULL);\nIF OBJECT_ID('dbo.FileLoadLog','U') IS NULL\nCREATE TABLE dbo.FileLoadLog (\n    PipelineName        VARCHAR(200)  NULL,\n    PipelineRunId       VARCHAR(100)  NOT NULL,\n    SourceFolder        VARCHAR(500)  NULL,\n    FileName            VARCHAR(500)  NOT NULL,\n    FileFormat          VARCHAR(50)   NULL,\n    FileSizeBytes       BIGINT        NULL,\n    SourceLastModified  VARCHAR(50)   NULL,\n    TargetLakehouse     VARCHAR(200)  NULL,\n    TargetPath          VARCHAR(1000) NULL,\n    Status              VARCHAR(20)   NOT NULL,\n    StartTimeUtc        DATETIME2(6)  NOT NULL,\n    EndTimeUtc          DATETIME2(6)  NULL,\n    DurationSeconds     INT           NULL,\n    DataReadBytes       BIGINT        NULL,\n    DataWrittenBytes    BIGINT        NULL,\n    FilesWritten        INT           NULL,\n    CopyDurationSeconds INT           NULL,\n    ErrorMessage        VARCHAR(8000) NULL\n);",
+                "type": "Expression"
+              },
+              "type": "NonQuery"
+            }
+          ],
+          "scriptBlockExecutionTimeout": "02:00:00"
+        },
+        "linkedService": {
+          "name": "PipelineDB",
+          "properties": {
+            "type": "DataWarehouse",
+            "typeProperties": {
+              "artifactId": "ee6bb32e-22ec-8407-40f1-532bb147cd82",
+              "endpoint": "cji3rduhkwdufeodhkz3vxlnfy-i4fhsfn4u5je3n7brrr6popei4.datawarehouse.fabric.microsoft.com",
+              "workspaceId": "00000000-0000-0000-0000-000000000000"
+            },
+            "annotations": []
+          }
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Create Log Tables",
+        "dependsOn": []
+      },
+      {
+        "type": "Script",
+        "typeProperties": {
+          "scripts": [
+            {
+              "text": {
+                "value": "INSERT INTO dbo.PipelineAuditLog (LogType, PipelineName, PipelineRunId, TriggerType, TriggerName, SourceSystem, TargetTable, LoadType, Status, StartTimeUtc)\nVALUES ('Pipeline', '@{replace(string(pipeline().PipelineName),'''','''''')}', '@{pipeline().RunId}', '@{replace(string(pipeline().TriggerType),'''','''''')}', '@{replace(string(pipeline().TriggerName),'''','''''')}', 'FileSystem:E:\\DataFiles', 'lh_nyc_taxi/Files', 'FileCopy', 'Running', CAST(SYSUTCDATETIME() AS DATETIME2(6)));",
+                "type": "Expression"
+              },
+              "type": "NonQuery"
+            }
+          ],
+          "scriptBlockExecutionTimeout": "02:00:00"
+        },
+        "linkedService": {
+          "name": "PipelineDB",
+          "properties": {
+            "type": "DataWarehouse",
+            "typeProperties": {
+              "artifactId": "ee6bb32e-22ec-8407-40f1-532bb147cd82",
+              "endpoint": "cji3rduhkwdufeodhkz3vxlnfy-i4fhsfn4u5je3n7brrr6popei4.datawarehouse.fabric.microsoft.com",
+              "workspaceId": "00000000-0000-0000-0000-000000000000"
+            },
+            "annotations": []
+          }
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Log Pipeline Start",
+        "dependsOn": [
+          {
+            "activity": "Create Log Tables",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "GetMetadata",
+        "typeProperties": {
+          "datasetSettings": {
+            "type": "Binary",
+            "typeProperties": {
+              "location": {
+                "type": "FileServerLocation"
+              }
+            },
+            "externalReferences": {
+              "connection": "9289ee1c-f45b-4387-bfb7-0945497ff775"
+            },
+            "annotations": []
+          },
+          "fieldList": [
+            "exists",
+            "itemName",
+            "itemType",
+            "lastModified",
+            "childItems"
+          ],
+          "storeSettings": {
+            "type": "FileServerReadSettings",
+            "recursive": false,
+            "enablePartitionDiscovery": false
+          },
+          "formatSettings": {
+            "type": "BinaryReadSettings"
+          }
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Get Folder Metadata",
+        "dependsOn": [
+          {
+            "activity": "Log Pipeline Start",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "Filter",
+        "typeProperties": {
+          "items": {
+            "value": "@activity('Get Folder Metadata').output.childItems",
+            "type": "Expression"
+          },
+          "condition": {
+            "value": "@equals(item().type, 'File')",
+            "type": "Expression"
+          }
+        },
+        "name": "Filter Files",
+        "dependsOn": [
+          {
+            "activity": "Get Folder Metadata",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "ForEach",
+        "typeProperties": {
+          "isSequential": true,
+          "items": {
+            "value": "@activity('Filter Files').output.value",
+            "type": "Expression"
+          },
+          "activities": [
+            {
+              "type": "GetMetadata",
+              "typeProperties": {
+                "datasetSettings": {
+                  "type": "Binary",
+                  "typeProperties": {
+                    "location": {
+                      "type": "FileServerLocation",
+                      "fileName": {
+                        "value": "@item().name",
+                        "type": "Expression"
+                      }
+                    }
+                  },
+                  "externalReferences": {
+                    "connection": "9289ee1c-f45b-4387-bfb7-0945497ff775"
+                  },
+                  "annotations": []
+                },
+                "fieldList": [
+                  "itemName",
+                  "size",
+                  "lastModified"
+                ],
+                "storeSettings": {
+                  "type": "FileServerReadSettings",
+                  "enablePartitionDiscovery": false
+                },
+                "formatSettings": {
+                  "type": "BinaryReadSettings"
+                }
+              },
+              "policy": {
+                "timeout": "0.12:00:00",
+                "retry": 0,
+                "retryIntervalInSeconds": 30,
+                "secureInput": false,
+                "secureOutput": false
+              },
+              "name": "Get File Metadata",
+              "dependsOn": []
+            },
+            {
+              "type": "Lookup",
+              "typeProperties": {
+                "source": {
+                  "type": "DataWarehouseSource",
+                  "sqlReaderQuery": {
+                    "value": "SELECT COUNT(*) AS Cnt FROM dbo.FileLoadLog WHERE Status = 'Succeeded' AND FileName = '@{replace(string(item().name),'''','''''')}' AND FileSizeBytes = @{activity('Get File Metadata').output.size} AND SourceLastModified = '@{activity('Get File Metadata').output.lastModified}'",
+                    "type": "Expression"
+                  },
+                  "partitionOption": "None",
+                  "queryTimeout": "02:00:00"
+                },
+                "datasetSettings": {
+                  "type": "DataWarehouseTable",
+                  "typeProperties": {
+                    "schema": "dbo",
+                    "table": "FileLoadLog"
+                  },
+                  "schema": [],
+                  "linkedService": {
+                    "name": "PipelineDB",
+                    "properties": {
+                      "type": "DataWarehouse",
+                      "typeProperties": {
+                        "artifactId": "ee6bb32e-22ec-8407-40f1-532bb147cd82",
+                        "endpoint": "cji3rduhkwdufeodhkz3vxlnfy-i4fhsfn4u5je3n7brrr6popei4.datawarehouse.fabric.microsoft.com",
+                        "workspaceId": "00000000-0000-0000-0000-000000000000"
+                      },
+                      "annotations": []
+                    }
+                  },
+                  "annotations": []
+                },
+                "firstRowOnly": true
+              },
+              "policy": {
+                "timeout": "0.12:00:00",
+                "retry": 0,
+                "retryIntervalInSeconds": 30,
+                "secureInput": false,
+                "secureOutput": false
+              },
+              "name": "Check Already Loaded",
+              "dependsOn": [
+                {
+                  "activity": "Get File Metadata",
+                  "dependencyConditions": [
+                    "Succeeded"
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "IfCondition",
+              "typeProperties": {
+                "expression": {
+                  "value": "@equals(int(activity('Check Already Loaded').output.firstRow.Cnt), 0)",
+                  "type": "Expression"
+                },
+                "ifTrueActivities": [
+                  {
+                    "type": "Script",
+                    "typeProperties": {
+                      "scripts": [
+                        {
+                          "text": {
+                            "value": "INSERT INTO dbo.FileLoadLog (PipelineName, PipelineRunId, SourceFolder, FileName, FileFormat, FileSizeBytes, SourceLastModified, TargetLakehouse, TargetPath, Status, StartTimeUtc)\nVALUES ('@{replace(string(pipeline().PipelineName),'''','''''')}', '@{pipeline().RunId}', 'E:\\DataFiles', '@{replace(string(item().name),'''','''''')}', '@{replace(string(toLower(last(split(item().name,'.')))),'''','''''')}', @{activity('Get File Metadata').output.size}, '@{activity('Get File Metadata').output.lastModified}', 'lh_nyc_taxi', '@{replace(string(concat('Files/', toLower(last(split(item().name,'.'))), '/', item().name)),'''','''''')}', 'Running', CAST(SYSUTCDATETIME() AS DATETIME2(6)));",
+                            "type": "Expression"
+                          },
+                          "type": "NonQuery"
+                        }
+                      ],
+                      "scriptBlockExecutionTimeout": "02:00:00"
+                    },
+                    "linkedService": {
+                      "name": "PipelineDB",
+                      "properties": {
+                        "type": "DataWarehouse",
+                        "typeProperties": {
+                          "artifactId": "ee6bb32e-22ec-8407-40f1-532bb147cd82",
+                          "endpoint": "cji3rduhkwdufeodhkz3vxlnfy-i4fhsfn4u5je3n7brrr6popei4.datawarehouse.fabric.microsoft.com",
+                          "workspaceId": "00000000-0000-0000-0000-000000000000"
+                        },
+                        "annotations": []
+                      }
+                    },
+                    "policy": {
+                      "timeout": "0.12:00:00",
+                      "retry": 0,
+                      "retryIntervalInSeconds": 30,
+                      "secureInput": false,
+                      "secureOutput": false
+                    },
+                    "name": "Log File Start",
+                    "dependsOn": []
+                  },
+                  {
+                    "type": "Copy",
+                    "typeProperties": {
+                      "source": {
+                        "type": "BinarySource",
+                        "formatSettings": {
+                          "type": "BinaryReadSettings"
+                        },
+                        "storeSettings": {
+                          "type": "FileServerReadSettings",
+                          "recursive": false
+                        },
+                        "datasetSettings": {
+                          "type": "Binary",
+                          "typeProperties": {
+                            "location": {
+                              "type": "FileServerLocation",
+                              "fileName": {
+                                "value": "@item().name",
+                                "type": "Expression"
+                              }
+                            }
+                          },
+                          "externalReferences": {
+                            "connection": "9289ee1c-f45b-4387-bfb7-0945497ff775"
+                          },
+                          "annotations": []
+                        }
+                      },
+                      "sink": {
+                        "type": "BinarySink",
+                        "storeSettings": {
+                          "type": "LakehouseWriteSettings"
+                        },
+                        "datasetSettings": {
+                          "type": "Binary",
+                          "typeProperties": {
+                            "location": {
+                              "type": "LakehouseLocation",
+                              "folderPath": {
+                                "value": "@toLower(last(split(item().name,'.')))",
+                                "type": "Expression"
+                              },
+                              "fileName": {
+                                "value": "@item().name",
+                                "type": "Expression"
+                              }
+                            }
+                          },
+                          "linkedService": {
+                            "name": "lh_nyc_taxi",
+                            "properties": {
+                              "type": "Lakehouse",
+                              "typeProperties": {
+                                "artifactId": "4f75d69a-ee79-879c-41e2-c4a8da9a5d0d",
+                                "workspaceId": "00000000-0000-0000-0000-000000000000",
+                                "rootFolder": "Files"
+                              },
+                              "annotations": []
+                            }
+                          },
+                          "annotations": []
+                        }
+                      },
+                      "enableStaging": false
+                    },
+                    "policy": {
+                      "timeout": "0.12:00:00",
+                      "retry": 0,
+                      "retryIntervalInSeconds": 30,
+                      "secureInput": false,
+                      "secureOutput": false
+                    },
+                    "name": "Copy File To Lakehouse",
+                    "dependsOn": [
+                      {
+                        "activity": "Log File Start",
+                        "dependencyConditions": [
+                          "Succeeded"
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "Script",
+                    "typeProperties": {
+                      "scripts": [
+                        {
+                          "text": {
+                            "value": "UPDATE dbo.FileLoadLog\nSET Status = 'Succeeded', EndTimeUtc = CAST(SYSUTCDATETIME() AS DATETIME2(6)), DurationSeconds = DATEDIFF(SECOND, StartTimeUtc, SYSUTCDATETIME()),\n    DataReadBytes = @{coalesce(activity('Copy File To Lakehouse').output?.dataRead, 0)}, DataWrittenBytes = @{coalesce(activity('Copy File To Lakehouse').output?.dataWritten, 0)}, FilesWritten = @{coalesce(activity('Copy File To Lakehouse').output?.filesWritten, 0)}, CopyDurationSeconds = @{coalesce(activity('Copy File To Lakehouse').output?.copyDuration, 0)}\nWHERE PipelineRunId = '@{pipeline().RunId}' AND FileName = '@{replace(string(item().name),'''','''''')}' AND Status = 'Running';",
+                            "type": "Expression"
+                          },
+                          "type": "NonQuery"
+                        }
+                      ],
+                      "scriptBlockExecutionTimeout": "02:00:00"
+                    },
+                    "linkedService": {
+                      "name": "PipelineDB",
+                      "properties": {
+                        "type": "DataWarehouse",
+                        "typeProperties": {
+                          "artifactId": "ee6bb32e-22ec-8407-40f1-532bb147cd82",
+                          "endpoint": "cji3rduhkwdufeodhkz3vxlnfy-i4fhsfn4u5je3n7brrr6popei4.datawarehouse.fabric.microsoft.com",
+                          "workspaceId": "00000000-0000-0000-0000-000000000000"
+                        },
+                        "annotations": []
+                      }
+                    },
+                    "policy": {
+                      "timeout": "0.12:00:00",
+                      "retry": 0,
+                      "retryIntervalInSeconds": 30,
+                      "secureInput": false,
+                      "secureOutput": false
+                    },
+                    "name": "Log File Success",
+                    "dependsOn": [
+                      {
+                        "activity": "Copy File To Lakehouse",
+                        "dependencyConditions": [
+                          "Succeeded"
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "Script",
+                    "typeProperties": {
+                      "scripts": [
+                        {
+                          "text": {
+                            "value": "UPDATE dbo.FileLoadLog\nSET Status = 'Failed', EndTimeUtc = CAST(SYSUTCDATETIME() AS DATETIME2(6)), DurationSeconds = DATEDIFF(SECOND, StartTimeUtc, SYSUTCDATETIME()),\n    ErrorMessage = LEFT(NULLIF('@{replace(string(activity('Copy File To Lakehouse').error?.message),'''','''''')}',''), 8000)\nWHERE PipelineRunId = '@{pipeline().RunId}' AND FileName = '@{replace(string(item().name),'''','''''')}' AND Status = 'Running';",
+                            "type": "Expression"
+                          },
+                          "type": "NonQuery"
+                        }
+                      ],
+                      "scriptBlockExecutionTimeout": "02:00:00"
+                    },
+                    "linkedService": {
+                      "name": "PipelineDB",
+                      "properties": {
+                        "type": "DataWarehouse",
+                        "typeProperties": {
+                          "artifactId": "ee6bb32e-22ec-8407-40f1-532bb147cd82",
+                          "endpoint": "cji3rduhkwdufeodhkz3vxlnfy-i4fhsfn4u5je3n7brrr6popei4.datawarehouse.fabric.microsoft.com",
+                          "workspaceId": "00000000-0000-0000-0000-000000000000"
+                        },
+                        "annotations": []
+                      }
+                    },
+                    "policy": {
+                      "timeout": "0.12:00:00",
+                      "retry": 0,
+                      "retryIntervalInSeconds": 30,
+                      "secureInput": false,
+                      "secureOutput": false
+                    },
+                    "name": "Log File Failure",
+                    "dependsOn": [
+                      {
+                        "activity": "Copy File To Lakehouse",
+                        "dependencyConditions": [
+                          "Failed"
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "Fail",
+                    "typeProperties": {
+                      "message": {
+                        "value": "@concat('Copy failed for file ', item().name, '. See dbo.FileLoadLog for run ', pipeline().RunId)",
+                        "type": "Expression"
+                      },
+                      "errorCode": "500"
+                    },
+                    "name": "Fail File Copy",
+                    "dependsOn": [
+                      {
+                        "activity": "Log File Failure",
+                        "dependencyConditions": [
+                          "Succeeded",
+                          "Failed"
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                "ifFalseActivities": [
+                  {
+                    "type": "Script",
+                    "typeProperties": {
+                      "scripts": [
+                        {
+                          "text": {
+                            "value": "INSERT INTO dbo.FileLoadLog (PipelineName, PipelineRunId, SourceFolder, FileName, FileFormat, FileSizeBytes, SourceLastModified, TargetLakehouse, TargetPath, Status, StartTimeUtc, EndTimeUtc, DurationSeconds, ErrorMessage)\nVALUES ('@{replace(string(pipeline().PipelineName),'''','''''')}', '@{pipeline().RunId}', 'E:\\DataFiles', '@{replace(string(item().name),'''','''''')}', '@{replace(string(toLower(last(split(item().name,'.')))),'''','''''')}', @{activity('Get File Metadata').output.size}, '@{activity('Get File Metadata').output.lastModified}', 'lh_nyc_taxi', '@{replace(string(concat('Files/', toLower(last(split(item().name,'.'))), '/', item().name)),'''','''''')}', 'Skipped', CAST(SYSUTCDATETIME() AS DATETIME2(6)), CAST(SYSUTCDATETIME() AS DATETIME2(6)), 0, 'Already loaded earlier with same name, size and last-modified time');",
+                            "type": "Expression"
+                          },
+                          "type": "NonQuery"
+                        }
+                      ],
+                      "scriptBlockExecutionTimeout": "02:00:00"
+                    },
+                    "linkedService": {
+                      "name": "PipelineDB",
+                      "properties": {
+                        "type": "DataWarehouse",
+                        "typeProperties": {
+                          "artifactId": "ee6bb32e-22ec-8407-40f1-532bb147cd82",
+                          "endpoint": "cji3rduhkwdufeodhkz3vxlnfy-i4fhsfn4u5je3n7brrr6popei4.datawarehouse.fabric.microsoft.com",
+                          "workspaceId": "00000000-0000-0000-0000-000000000000"
+                        },
+                        "annotations": []
+                      }
+                    },
+                    "policy": {
+                      "timeout": "0.12:00:00",
+                      "retry": 0,
+                      "retryIntervalInSeconds": 30,
+                      "secureInput": false,
+                      "secureOutput": false
+                    },
+                    "name": "Log File Skipped",
+                    "dependsOn": []
+                  }
+                ]
+              },
+              "name": "If New File",
+              "dependsOn": [
+                {
+                  "activity": "Check Already Loaded",
+                  "dependencyConditions": [
+                    "Succeeded"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "name": "For Each File",
+        "dependsOn": [
+          {
+            "activity": "Filter Files",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "Script",
+        "typeProperties": {
+          "scripts": [
+            {
+              "text": {
+                "value": "DECLARE @copied BIGINT = (SELECT COUNT(*) FROM dbo.FileLoadLog WHERE PipelineRunId = '@{pipeline().RunId}' AND Status = 'Succeeded');\nDECLARE @skipped BIGINT = (SELECT COUNT(*) FROM dbo.FileLoadLog WHERE PipelineRunId = '@{pipeline().RunId}' AND Status = 'Skipped');\nDECLARE @bytes BIGINT = (SELECT COALESCE(SUM(DataWrittenBytes),0) FROM dbo.FileLoadLog WHERE PipelineRunId = '@{pipeline().RunId}' AND Status = 'Succeeded');\nUPDATE dbo.PipelineAuditLog\nSET Status = 'Succeeded', EndTimeUtc = CAST(SYSUTCDATETIME() AS DATETIME2(6)), DurationSeconds = DATEDIFF(SECOND, StartTimeUtc, SYSUTCDATETIME()),\n    ItemCount = @{activity('Filter Files').output.ItemsCount}, RowsCopied = @copied, RowsSkipped = @skipped, DataWrittenBytes = @bytes\nWHERE LogType = 'Pipeline' AND PipelineRunId = '@{pipeline().RunId}';",
+                "type": "Expression"
+              },
+              "type": "NonQuery"
+            }
+          ],
+          "scriptBlockExecutionTimeout": "02:00:00"
+        },
+        "linkedService": {
+          "name": "PipelineDB",
+          "properties": {
+            "type": "DataWarehouse",
+            "typeProperties": {
+              "artifactId": "ee6bb32e-22ec-8407-40f1-532bb147cd82",
+              "endpoint": "cji3rduhkwdufeodhkz3vxlnfy-i4fhsfn4u5je3n7brrr6popei4.datawarehouse.fabric.microsoft.com",
+              "workspaceId": "00000000-0000-0000-0000-000000000000"
+            },
+            "annotations": []
+          }
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Log Pipeline Success",
+        "dependsOn": [
+          {
+            "activity": "For Each File",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "Script",
+        "typeProperties": {
+          "scripts": [
+            {
+              "text": {
+                "value": "UPDATE dbo.PipelineAuditLog\nSET Status = 'Failed', EndTimeUtc = CAST(SYSUTCDATETIME() AS DATETIME2(6)), DurationSeconds = DATEDIFF(SECOND, StartTimeUtc, SYSUTCDATETIME()),\n    ErrorMessage = 'Failed while reading folder metadata or copying files. See dbo.FileLoadLog rows with PipelineRunId = ''@{pipeline().RunId}''.'\nWHERE LogType = 'Pipeline' AND PipelineRunId = '@{pipeline().RunId}';",
+                "type": "Expression"
+              },
+              "type": "NonQuery"
+            }
+          ],
+          "scriptBlockExecutionTimeout": "02:00:00"
+        },
+        "linkedService": {
+          "name": "PipelineDB",
+          "properties": {
+            "type": "DataWarehouse",
+            "typeProperties": {
+              "artifactId": "ee6bb32e-22ec-8407-40f1-532bb147cd82",
+              "endpoint": "cji3rduhkwdufeodhkz3vxlnfy-i4fhsfn4u5je3n7brrr6popei4.datawarehouse.fabric.microsoft.com",
+              "workspaceId": "00000000-0000-0000-0000-000000000000"
+            },
+            "annotations": []
+          }
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Log Pipeline Failure",
+        "dependsOn": [
+          {
+            "activity": "For Each File",
+            "dependencyConditions": [
+              "Failed",
+              "Skipped"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "Fail",
+        "typeProperties": {
+          "message": {
+            "value": "@concat('pl_cpy_local_file failed. See dbo.PipelineAuditLog / dbo.FileLoadLog for run ', pipeline().RunId)",
+            "type": "Expression"
+          },
+          "errorCode": "500"
+        },
+        "name": "Fail Pipeline",
+        "dependsOn": [
+          {
+            "activity": "Log Pipeline Failure",
+            "dependencyConditions": [
+              "Succeeded",
+              "Failed"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
