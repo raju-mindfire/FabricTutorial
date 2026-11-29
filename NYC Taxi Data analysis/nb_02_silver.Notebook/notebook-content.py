@@ -19,18 +19,6 @@
 # META   }
 # META }
 
-# MARKDOWN ********************
-
-# # nb_02_silver : Clean, validate, enrich
-# **Silver rule:** trustworthy data. Cleaned, typed, de-duplicated, enriched.
-# 
-# Steps
-# 1. Read only the current month from Bronze (incremental)
-# 2. Flag bad rows with data-quality rules (Spark SQL)
-# 3. Split into valid and rejected rows
-# 4. Remove duplicates, derive new columns, join zone names
-# 5. Write Silver + a data-quality log
-
 # CELL ********************
 
 # MAGIC %%configure -f
@@ -72,10 +60,6 @@ ym = f"{year}-{month}"
 # META   "language_group": "synapse_pyspark"
 # META }
 
-# MARKDOWN ********************
-
-# ### Step 1 - Read only this month from Bronze
-
 # CELL ********************
 
 df_bronze = spark.table("bronze_yellow_trips").where(F.col("load_ym") == ym)
@@ -88,11 +72,6 @@ bronze_rows = df_bronze.count()
 # META   "language": "python",
 # META   "language_group": "synapse_pyspark"
 # META }
-
-# MARKDOWN ********************
-
-# ### Step 2 - Data-quality rules
-# Each row gets a `dq_status`. The first rule that fails wins; otherwise `OK`.
 
 # CELL ********************
 
@@ -123,7 +102,7 @@ FROM v_bronze
 # CELL ********************
 
 # How many rows break each rule?
-spark.sql("SELECT dq_status, COUNT(*) AS rows FROM v_flagged GROUP BY dq_status ORDER BY rows DESC").show()
+# spark.sql("SELECT dq_status, COUNT(*) AS rows FROM v_flagged GROUP BY dq_status ORDER BY rows DESC").show()
 
 # METADATA ********************
 
@@ -132,17 +111,12 @@ spark.sql("SELECT dq_status, COUNT(*) AS rows FROM v_flagged GROUP BY dq_status 
 # META   "language_group": "synapse_pyspark"
 # META }
 
-# MARKDOWN ********************
-
-# ### Step 3 - Save rejected rows (so nothing silently disappears)
-
 # CELL ********************
 
 df_rejected = spark.sql("SELECT * FROM v_flagged WHERE dq_status <> 'OK'")
 rejected_rows = df_rejected.count()
 
 def write_by_month(df, table):
-    """Re-runnable write: replaces only the current month."""
     if spark.catalog.tableExists(table):
         (df.write.format("delta").mode("overwrite")
            .option("replaceWhere", f"load_ym = '{ym}'").saveAsTable(table))
