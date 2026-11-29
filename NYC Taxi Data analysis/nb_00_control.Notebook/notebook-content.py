@@ -19,19 +19,6 @@
 # META   }
 # META }
 
-# MARKDOWN ********************
-
-# <u></u># nb_00_control : Incremental load controller
-# **Purpose:** decide *which month* the pipeline should load next.
-# 
-# **How incremental loading works here**
-# 1. A small Delta table `ctl_load_watermark` remembers the last month loaded (e.g. `2024-03`).
-# 2. Every pipeline run asks this notebook: "what is the next month?"
-# 3. If next month is beyond `end_ym`, nothing to load -> pipeline stops gracefully.
-# 4. The notebook returns a JSON string to the pipeline (via `notebookutils.notebook.exit`).
-# 
-# > Attach your Lakehouse `lh_nyc_taxi` as the **default lakehouse** before running.
-
 # CELL ********************
 
 # MAGIC %%configure -f
@@ -51,9 +38,8 @@
 
 # PARAMETERS CELL ********************
 
-# PARAMETER CELL (toggle "parameter cell" in Fabric UI if not auto-detected)
-start_ym = "2024-01"   # first month to load when watermark table is empty
-end_ym   = "2024-06"   # last month we want to load (raise this later to load more)
+start_ym = "2024-01"
+end_ym   = "2024-06"
 
 # METADATA ********************
 
@@ -61,10 +47,6 @@ end_ym   = "2024-06"   # last month we want to load (raise this later to load mo
 # META   "language": "python",
 # META   "language_group": "synapse_pyspark"
 # META }
-
-# MARKDOWN ********************
-
-# ### Step 1 - Create the watermark table (only the first time)
 
 # CELL ********************
 
@@ -83,10 +65,6 @@ CREATE TABLE IF NOT EXISTS ctl_load_watermark (
 # META   "language_group": "synapse_pyspark"
 # META }
 
-# MARKDOWN ********************
-
-# ### Step 2 - Read the last loaded month
-
 # CELL ********************
 
 last_ym = spark.sql("""
@@ -104,10 +82,6 @@ print("Last loaded month:", last_ym)
 # META   "language_group": "synapse_pyspark"
 # META }
 
-# MARKDOWN ********************
-
-# ### Step 3 - Work out the next month
-
 # CELL ********************
 
 def next_month(ym):
@@ -115,13 +89,13 @@ def next_month(ym):
     return (y + 1, 1) if m == 12 else (y, m + 1)
 
 if last_ym is None:
-    year, month = int(start_ym[:4]), int(start_ym[5:7])   # very first run
+    year, month = int(start_ym[:4]), int(start_ym[5:7])
 else:
     year, month = next_month(last_ym)
 
-month_str = str(month).zfill(2)          # 1 -> "01"
-ym = f"{year}-{month_str}"               # "2024-01"
-has_new_data = ym <= end_ym              # string compare works for YYYY-MM
+month_str = str(month).zfill(2)
+ym = f"{year}-{month_str}"
+has_new_data = ym <= end_ym
 
 print("Next month to load:", ym, "| has_new_data =", has_new_data)
 
@@ -131,10 +105,6 @@ print("Next month to load:", ym, "| has_new_data =", has_new_data)
 # META   "language": "python",
 # META   "language_group": "synapse_pyspark"
 # META }
-
-# MARKDOWN ********************
-
-# ### Step 4 - Return values to the pipeline
 
 # CELL ********************
 

@@ -19,17 +19,6 @@
 # META   }
 # META }
 
-# MARKDOWN ********************
-
-# # nb_01_bronze : Raw data -> Delta table
-# **Bronze rule:** keep data as close to the source as possible. No business cleaning here.
-# 
-# We only:
-# - read the parquet file the pipeline downloaded
-# - lowercase column names and force a consistent data type (NYC changes types between months!)
-# - add audit columns (`source_file`, `ingestion_ts`, `load_ym`)
-# - write to Delta using **replaceWhere** so re-running the same month never creates duplicates
-
 # CELL ********************
 
 # MAGIC %%configure -f
@@ -49,7 +38,6 @@
 
 # PARAMETERS CELL ********************
 
-# PARAMETER CELL - values are passed by the pipeline
 year  = "2024"
 month = "01"
 
@@ -76,10 +64,6 @@ print("Reading:", raw_path)
 # META   "language_group": "synapse_pyspark"
 # META }
 
-# MARKDOWN ********************
-
-# ### Step 1 - Read the raw parquet file
-
 # CELL ********************
 
 df_raw = spark.read.parquet(raw_path)
@@ -92,10 +76,6 @@ print("Rows read:", df_raw.count())
 # META   "language": "python",
 # META   "language_group": "synapse_pyspark"
 # META }
-
-# MARKDOWN ********************
-
-# ### Step 2 - Standardise data types (same schema for every month)
 
 # CELL ********************
 
@@ -124,10 +104,6 @@ df_bronze = df_raw.select(*select_cols)
 # META   "language_group": "synapse_pyspark"
 # META }
 
-# MARKDOWN ********************
-
-# ### Step 3 - Add audit columns
-
 # CELL ********************
 
 df_bronze = (df_bronze
@@ -142,10 +118,6 @@ df_bronze = (df_bronze
 # META   "language_group": "synapse_pyspark"
 # META }
 
-# MARKDOWN ********************
-
-# ### Step 4 - Write to Delta (idempotent / re-runnable)
-
 # CELL ********************
 
 table_name = "bronze_yellow_trips"
@@ -153,7 +125,7 @@ table_name = "bronze_yellow_trips"
 if spark.catalog.tableExists(table_name):
     (df_bronze.write.format("delta")
         .mode("overwrite")
-        .option("replaceWhere", f"load_ym = '{ym}'")   # only replaces THIS month
+        .option("replaceWhere", f"load_ym = '{ym}'")
         .saveAsTable(table_name))
 else:
     (df_bronze.write.format("delta")
@@ -168,10 +140,6 @@ print("Bronze loaded for", ym)
 # META   "language": "python",
 # META   "language_group": "synapse_pyspark"
 # META }
-
-# MARKDOWN ********************
-
-# ### Step 5 - Load the small taxi zone lookup (full refresh, 265 rows)
 
 # CELL ********************
 
@@ -188,10 +156,6 @@ display(df_zones.limit(5))
 # META   "language": "python",
 # META   "language_group": "synapse_pyspark"
 # META }
-
-# MARKDOWN ********************
-
-# ### Check
 
 # CELL ********************
 

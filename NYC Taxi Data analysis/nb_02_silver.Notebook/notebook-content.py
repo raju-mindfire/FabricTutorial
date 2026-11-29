@@ -133,14 +133,6 @@ print("Rejected rows:", rejected_rows)
 # META   "language_group": "synapse_pyspark"
 # META }
 
-# MARKDOWN ********************
-
-# ### Step 4 - Build the clean Silver dataset
-# - remove duplicates using a hash `trip_id`
-# - derive duration, speed, tip %, date parts
-# - decode payment type
-# - add pickup / dropoff borough and zone names
-
 # CELL ********************
 
 spark.sql("""
@@ -149,10 +141,10 @@ SELECT
   sha2(concat_ws('|', vendorid, tpep_pickup_datetime, tpep_dropoff_datetime,
                  pulocationid, dolocationid, total_amount), 256)            AS trip_id,
   vendorid,
-  tpep_pickup_datetime                                                      AS pickup_datetime,
-  tpep_dropoff_datetime                                                     AS dropoff_datetime,
+  tpep_pickup_datetime AS pickup_datetime,
+  tpep_dropoff_datetime AS dropoff_datetime,
   CASE WHEN passenger_count IS NULL OR passenger_count = 0 THEN 1
-       ELSE passenger_count END                                             AS passenger_count,
+       ELSE passenger_count END AS passenger_count,
   trip_distance,
   pulocationid, dolocationid,
   payment_type,
@@ -162,11 +154,11 @@ SELECT
   fare_amount, tip_amount, tolls_amount, total_amount,
   round((unix_timestamp(tpep_dropoff_datetime) - unix_timestamp(tpep_pickup_datetime)) / 60, 2) AS trip_duration_min,
   round(trip_distance / ((unix_timestamp(tpep_dropoff_datetime) - unix_timestamp(tpep_pickup_datetime)) / 3600), 2) AS avg_speed_mph,
-  round(tip_amount / fare_amount * 100, 2)                                  AS tip_pct,
-  to_date(tpep_pickup_datetime)                                             AS pickup_date,
-  hour(tpep_pickup_datetime)                                                AS pickup_hour,
-  dayofweek(tpep_pickup_datetime)                                           AS day_of_week,
-  date_format(tpep_pickup_datetime, 'E')                                    AS day_name,
+  round(tip_amount / fare_amount * 100, 2)AS tip_pct,
+  to_date(tpep_pickup_datetime) AS pickup_date,
+  hour(tpep_pickup_datetime) AS pickup_hour,
+  dayofweek(tpep_pickup_datetime) AS day_of_week,
+  date_format(tpep_pickup_datetime, 'E')  AS day_name,
   load_ym
 FROM v_flagged
 WHERE dq_status = 'OK'
