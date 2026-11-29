@@ -2,6 +2,42 @@
   "properties": {
     "activities": [
       {
+        "type": "Script",
+        "typeProperties": {
+          "scripts": [
+            {
+              "text": {
+                "value": "INSERT INTO dbo.PipelineAuditLog (LogType, PipelineName, PipelineRunId, ParentPipelineName, ParentRunId, TriggerType, ControlId,\n    SourceSystem, SourceSchema, SourceTable, TargetTable, LoadType, WatermarkColumn, WatermarkValue, FilterCondition, SourceQuery, Status, StartTimeUtc)\nVALUES ('Table', NULLIF('@{replace(string(coalesce(pipeline().PipelineName,'')),'''','''''')}',''), '@{pipeline().RunId}', NULLIF('@{replace(string(coalesce(pipeline().parameters.ParentPipelineName,'')),'''','''''')}',''), NULLIF('@{replace(string(coalesce(pipeline().parameters.ParentRunId,'')),'''','''''')}',''), NULLIF('@{replace(string(coalesce(pipeline().TriggerType,'')),'''','''''')}',''),\n    TRY_CAST(NULLIF('@{replace(string(coalesce(pipeline().parameters.ControlId,'')),'''','''''')}','') AS BIGINT), NULLIF('@{replace(string(coalesce(pipeline().parameters.SourceDB,'')),'''','''''')}',''), NULLIF('@{replace(string(coalesce(pipeline().parameters.SourceSchema,'')),'''','''''')}',''), NULLIF('@{replace(string(coalesce(pipeline().parameters.SourceTable,'')),'''','''''')}',''), NULLIF('@{replace(string(coalesce(pipeline().parameters.DestinationTable,'')),'''','''''')}',''),\n    NULLIF('@{replace(string(coalesce(pipeline().parameters.LoadType,'')),'''','''''')}',''), NULLIF('@{replace(string(coalesce(pipeline().parameters.WatermarkColumn,'')),'''','''''')}',''), NULLIF('@{replace(string(coalesce(pipeline().parameters.WatermarkValue,'')),'''','''''')}',''), LEFT(NULLIF('@{replace(string(coalesce(pipeline().parameters.FilterCondition,'')),'''','''''')}',''), 4000), LEFT(NULLIF('@{replace(string(coalesce(pipeline().parameters.Query,'')),'''','''''')}',''), 8000),\n    'Running', CAST(SYSUTCDATETIME() AS DATETIME2(6)));",
+                "type": "Expression"
+              },
+              "type": "NonQuery"
+            }
+          ],
+          "scriptBlockExecutionTimeout": "02:00:00"
+        },
+        "linkedService": {
+          "name": "PipelineDB",
+          "properties": {
+            "type": "DataWarehouse",
+            "typeProperties": {
+              "artifactId": "ee6bb32e-22ec-8407-40f1-532bb147cd82",
+              "endpoint": "cji3rduhkwdufeodhkz3vxlnfy-i4fhsfn4u5je3n7brrr6popei4.datawarehouse.fabric.microsoft.com",
+              "workspaceId": "00000000-0000-0000-0000-000000000000"
+            },
+            "annotations": []
+          }
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Log Copy Start",
+        "dependsOn": []
+      },
+      {
         "type": "Copy",
         "typeProperties": {
           "source": {
@@ -71,7 +107,120 @@
           "secureOutput": false
         },
         "name": "Copy data",
-        "dependsOn": []
+        "dependsOn": [
+          {
+            "activity": "Log Copy Start",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "Script",
+        "typeProperties": {
+          "scripts": [
+            {
+              "text": {
+                "value": "UPDATE dbo.PipelineAuditLog\nSET Status = 'Succeeded', EndTimeUtc = CAST(SYSUTCDATETIME() AS DATETIME2(6)), DurationSeconds = DATEDIFF(SECOND, StartTimeUtc, SYSUTCDATETIME()),\n    RowsRead = @{coalesce(activity('Copy data').output?.rowsRead, 0)}, RowsCopied = @{coalesce(activity('Copy data').output?.rowsCopied, 0)}, RowsSkipped = @{coalesce(activity('Copy data').output?.rowsSkipped, 0)},\n    DataReadBytes = @{coalesce(activity('Copy data').output?.dataRead, 0)}, DataWrittenBytes = @{coalesce(activity('Copy data').output?.dataWritten, 0)}, CopyDurationSeconds = @{coalesce(activity('Copy data').output?.copyDuration, 0)}\nWHERE LogType = 'Table' AND PipelineRunId = '@{pipeline().RunId}';",
+                "type": "Expression"
+              },
+              "type": "NonQuery"
+            }
+          ],
+          "scriptBlockExecutionTimeout": "02:00:00"
+        },
+        "linkedService": {
+          "name": "PipelineDB",
+          "properties": {
+            "type": "DataWarehouse",
+            "typeProperties": {
+              "artifactId": "ee6bb32e-22ec-8407-40f1-532bb147cd82",
+              "endpoint": "cji3rduhkwdufeodhkz3vxlnfy-i4fhsfn4u5je3n7brrr6popei4.datawarehouse.fabric.microsoft.com",
+              "workspaceId": "00000000-0000-0000-0000-000000000000"
+            },
+            "annotations": []
+          }
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Log Copy Success",
+        "dependsOn": [
+          {
+            "activity": "Copy data",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "Script",
+        "typeProperties": {
+          "scripts": [
+            {
+              "text": {
+                "value": "UPDATE dbo.PipelineAuditLog\nSET Status = 'Failed', EndTimeUtc = CAST(SYSUTCDATETIME() AS DATETIME2(6)), DurationSeconds = DATEDIFF(SECOND, StartTimeUtc, SYSUTCDATETIME()),\n    ErrorMessage = LEFT(NULLIF('@{replace(string(coalesce(activity('Copy data').error?.message,'')),'''','''''')}',''), 8000)\nWHERE LogType = 'Table' AND PipelineRunId = '@{pipeline().RunId}';",
+                "type": "Expression"
+              },
+              "type": "NonQuery"
+            }
+          ],
+          "scriptBlockExecutionTimeout": "02:00:00"
+        },
+        "linkedService": {
+          "name": "PipelineDB",
+          "properties": {
+            "type": "DataWarehouse",
+            "typeProperties": {
+              "artifactId": "ee6bb32e-22ec-8407-40f1-532bb147cd82",
+              "endpoint": "cji3rduhkwdufeodhkz3vxlnfy-i4fhsfn4u5je3n7brrr6popei4.datawarehouse.fabric.microsoft.com",
+              "workspaceId": "00000000-0000-0000-0000-000000000000"
+            },
+            "annotations": []
+          }
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Log Copy Failure",
+        "dependsOn": [
+          {
+            "activity": "Copy data",
+            "dependencyConditions": [
+              "Failed"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "Fail",
+        "typeProperties": {
+          "message": {
+            "value": "@concat('Copy failed for ', pipeline().parameters.SourceTable, '. See dbo.PipelineAuditLog run ', pipeline().RunId)",
+            "type": "Expression"
+          },
+          "errorCode": "500"
+        },
+        "name": "Fail Copy",
+        "dependsOn": [
+          {
+            "activity": "Log Copy Failure",
+            "dependencyConditions": [
+              "Succeeded",
+              "Failed"
+            ]
+          }
+        ]
       }
     ],
     "parameters": {
@@ -83,6 +232,42 @@
       },
       "DestinationTable": {
         "type": "string"
+      },
+      "ParentPipelineName": {
+        "type": "string",
+        "defaultValue": ""
+      },
+      "ParentRunId": {
+        "type": "string",
+        "defaultValue": ""
+      },
+      "ControlId": {
+        "type": "string",
+        "defaultValue": ""
+      },
+      "SourceSchema": {
+        "type": "string",
+        "defaultValue": ""
+      },
+      "SourceTable": {
+        "type": "string",
+        "defaultValue": ""
+      },
+      "LoadType": {
+        "type": "string",
+        "defaultValue": ""
+      },
+      "WatermarkColumn": {
+        "type": "string",
+        "defaultValue": ""
+      },
+      "WatermarkValue": {
+        "type": "string",
+        "defaultValue": ""
+      },
+      "FilterCondition": {
+        "type": "string",
+        "defaultValue": ""
       }
     }
   }

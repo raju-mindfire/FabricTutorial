@@ -2,6 +2,85 @@
   "properties": {
     "activities": [
       {
+        "type": "Script",
+        "typeProperties": {
+          "scripts": [
+            {
+              "text": {
+                "value": "IF OBJECT_ID('dbo.PipelineAuditLog','U') IS NULL\nCREATE TABLE dbo.PipelineAuditLog (\n    LogType             VARCHAR(20)   NOT NULL,\n    PipelineName        VARCHAR(200)  NULL,\n    PipelineRunId       VARCHAR(100)  NOT NULL,\n    ParentPipelineName  VARCHAR(200)  NULL,\n    ParentRunId         VARCHAR(100)  NULL,\n    TriggerType         VARCHAR(100)  NULL,\n    TriggerName         VARCHAR(200)  NULL,\n    ControlId           BIGINT        NULL,\n    SourceSystem        VARCHAR(200)  NULL,\n    SourceSchema        VARCHAR(200)  NULL,\n    SourceTable         VARCHAR(200)  NULL,\n    TargetTable         VARCHAR(200)  NULL,\n    LoadType            VARCHAR(50)   NULL,\n    WatermarkColumn     VARCHAR(200)  NULL,\n    WatermarkValue      VARCHAR(100)  NULL,\n    FilterCondition     VARCHAR(4000) NULL,\n    SourceQuery         VARCHAR(8000) NULL,\n    ItemCount           INT           NULL,\n    Status              VARCHAR(20)   NOT NULL,\n    StartTimeUtc        DATETIME2(6)  NOT NULL,\n    EndTimeUtc          DATETIME2(6)  NULL,\n    DurationSeconds     INT           NULL,\n    RowsRead            BIGINT        NULL,\n    RowsCopied          BIGINT        NULL,\n    RowsSkipped         BIGINT        NULL,\n    DataReadBytes       BIGINT        NULL,\n    DataWrittenBytes    BIGINT        NULL,\n    CopyDurationSeconds INT           NULL,\n    ErrorMessage        VARCHAR(8000) NULL\n);",
+                "type": "Expression"
+              },
+              "type": "NonQuery"
+            }
+          ],
+          "scriptBlockExecutionTimeout": "02:00:00"
+        },
+        "linkedService": {
+          "name": "PipelineDB",
+          "properties": {
+            "type": "DataWarehouse",
+            "typeProperties": {
+              "artifactId": "ee6bb32e-22ec-8407-40f1-532bb147cd82",
+              "endpoint": "cji3rduhkwdufeodhkz3vxlnfy-i4fhsfn4u5je3n7brrr6popei4.datawarehouse.fabric.microsoft.com",
+              "workspaceId": "00000000-0000-0000-0000-000000000000"
+            },
+            "annotations": []
+          }
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Create Audit Table",
+        "dependsOn": []
+      },
+      {
+        "type": "Script",
+        "typeProperties": {
+          "scripts": [
+            {
+              "text": {
+                "value": "INSERT INTO dbo.PipelineAuditLog (LogType, PipelineName, PipelineRunId, TriggerType, TriggerName, Status, StartTimeUtc)\nVALUES ('Pipeline', NULLIF('@{replace(string(coalesce(pipeline().PipelineName,'')),'''','''''')}',''), '@{pipeline().RunId}', NULLIF('@{replace(string(coalesce(pipeline().TriggerType,'')),'''','''''')}',''), NULLIF('@{replace(string(coalesce(pipeline().TriggerName,'')),'''','''''')}',''), 'Running', CAST(SYSUTCDATETIME() AS DATETIME2(6)));",
+                "type": "Expression"
+              },
+              "type": "NonQuery"
+            }
+          ],
+          "scriptBlockExecutionTimeout": "02:00:00"
+        },
+        "linkedService": {
+          "name": "PipelineDB",
+          "properties": {
+            "type": "DataWarehouse",
+            "typeProperties": {
+              "artifactId": "ee6bb32e-22ec-8407-40f1-532bb147cd82",
+              "endpoint": "cji3rduhkwdufeodhkz3vxlnfy-i4fhsfn4u5je3n7brrr6popei4.datawarehouse.fabric.microsoft.com",
+              "workspaceId": "00000000-0000-0000-0000-000000000000"
+            },
+            "annotations": []
+          }
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Log Pipeline Start",
+        "dependsOn": [
+          {
+            "activity": "Create Audit Table",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      },
+      {
         "type": "Lookup",
         "typeProperties": {
           "source": {
@@ -41,7 +120,14 @@
           "secureOutput": false
         },
         "name": "Fetch Pipeline Rules",
-        "dependsOn": []
+        "dependsOn": [
+          {
+            "activity": "Log Pipeline Start",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
       },
       {
         "type": "ForEach",
@@ -53,6 +139,45 @@
           },
           "activities": [
             {
+              "type": "SetVariable",
+              "typeProperties": {
+                "variableName": "vCondition",
+                "value": {
+                  "value": "@if(and(equals(toLower(trim(item().LoadType)),'incremental'),not(equals(string(coalesce(item()?.LastWatermark,'')),'')),not(equals(coalesce(item()?.WatermarkColumn,''),''))),concat('[',item().WatermarkColumn,'] > ''',string(item().LastWatermark),''''),'')",
+                  "type": "Expression"
+                }
+              },
+              "policy": {
+                "secureInput": false,
+                "secureOutput": false
+              },
+              "name": "Set Condition",
+              "dependsOn": []
+            },
+            {
+              "type": "SetVariable",
+              "typeProperties": {
+                "variableName": "vQuery",
+                "value": {
+                  "value": "@concat('SELECT * FROM [',item().SourceSchema,'].[',item().SourceTable,']',if(equals(variables('vCondition'),''),'',concat(' WHERE ',variables('vCondition'))))",
+                  "type": "Expression"
+                }
+              },
+              "policy": {
+                "secureInput": false,
+                "secureOutput": false
+              },
+              "name": "Set Query",
+              "dependsOn": [
+                {
+                  "activity": "Set Condition",
+                  "dependencyConditions": [
+                    "Succeeded"
+                  ]
+                }
+              ]
+            },
+            {
               "type": "InvokePipeline",
               "typeProperties": {
                 "parameters": {
@@ -61,11 +186,47 @@
                     "type": "Expression"
                   },
                   "Query": {
-                    "value": "@if(and(equals(toLower(trim(item().LoadType)),'incremental'),not(equals(string(coalesce(item()?.LastWatermark,'')),'')),not(equals(coalesce(item()?.WatermarkColumn,''),''))),concat('SELECT * FROM [',item().SourceSchema,'].[',item().SourceTable,'] WHERE [',item().WatermarkColumn,'] > ''',string(item().LastWatermark),''''),concat('SELECT * FROM [',item().SourceSchema,'].[',item().SourceTable,']'))",
+                    "value": "@variables('vQuery')",
                     "type": "Expression"
                   },
                   "DestinationTable": {
                     "value": "@item().TargetTable",
+                    "type": "Expression"
+                  },
+                  "ParentPipelineName": {
+                    "value": "@pipeline().PipelineName",
+                    "type": "Expression"
+                  },
+                  "ParentRunId": {
+                    "value": "@pipeline().RunId",
+                    "type": "Expression"
+                  },
+                  "ControlId": {
+                    "value": "@string(item().ControlId)",
+                    "type": "Expression"
+                  },
+                  "SourceSchema": {
+                    "value": "@item().SourceSchema",
+                    "type": "Expression"
+                  },
+                  "SourceTable": {
+                    "value": "@item().SourceTable",
+                    "type": "Expression"
+                  },
+                  "LoadType": {
+                    "value": "@item().LoadType",
+                    "type": "Expression"
+                  },
+                  "WatermarkColumn": {
+                    "value": "@coalesce(item()?.WatermarkColumn,'')",
+                    "type": "Expression"
+                  },
+                  "WatermarkValue": {
+                    "value": "@string(coalesce(item()?.LastWatermark,''))",
+                    "type": "Expression"
+                  },
+                  "FilterCondition": {
+                    "value": "@if(equals(variables('vCondition'),''),'FULL LOAD (no filter)',variables('vCondition'))",
                     "type": "Expression"
                   }
                 },
@@ -85,7 +246,14 @@
                 "secureOutput": false
               },
               "name": "Run Pipelines",
-              "dependsOn": []
+              "dependsOn": [
+                {
+                  "activity": "Set Query",
+                  "dependencyConditions": [
+                    "Succeeded"
+                  ]
+                }
+              ]
             }
           ]
         },
@@ -98,7 +266,122 @@
             ]
           }
         ]
+      },
+      {
+        "type": "Script",
+        "typeProperties": {
+          "scripts": [
+            {
+              "text": {
+                "value": "UPDATE dbo.PipelineAuditLog\nSET Status = 'Succeeded', EndTimeUtc = CAST(SYSUTCDATETIME() AS DATETIME2(6)), DurationSeconds = DATEDIFF(SECOND, StartTimeUtc, SYSUTCDATETIME()),\n    ItemCount = @{activity('Fetch Pipeline Rules').output.count}\nWHERE LogType = 'Pipeline' AND PipelineRunId = '@{pipeline().RunId}';",
+                "type": "Expression"
+              },
+              "type": "NonQuery"
+            }
+          ],
+          "scriptBlockExecutionTimeout": "02:00:00"
+        },
+        "linkedService": {
+          "name": "PipelineDB",
+          "properties": {
+            "type": "DataWarehouse",
+            "typeProperties": {
+              "artifactId": "ee6bb32e-22ec-8407-40f1-532bb147cd82",
+              "endpoint": "cji3rduhkwdufeodhkz3vxlnfy-i4fhsfn4u5je3n7brrr6popei4.datawarehouse.fabric.microsoft.com",
+              "workspaceId": "00000000-0000-0000-0000-000000000000"
+            },
+            "annotations": []
+          }
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Log Pipeline Success",
+        "dependsOn": [
+          {
+            "activity": "ForEach1",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "Script",
+        "typeProperties": {
+          "scripts": [
+            {
+              "text": {
+                "value": "UPDATE dbo.PipelineAuditLog\nSET Status = 'Failed', EndTimeUtc = CAST(SYSUTCDATETIME() AS DATETIME2(6)), DurationSeconds = DATEDIFF(SECOND, StartTimeUtc, SYSUTCDATETIME()),\n    ErrorMessage = 'Pipeline failed in Fetch Pipeline Rules or in a table load. See LogType = ''Table'' rows with ParentRunId = ''@{pipeline().RunId}''.'\nWHERE LogType = 'Pipeline' AND PipelineRunId = '@{pipeline().RunId}';",
+                "type": "Expression"
+              },
+              "type": "NonQuery"
+            }
+          ],
+          "scriptBlockExecutionTimeout": "02:00:00"
+        },
+        "linkedService": {
+          "name": "PipelineDB",
+          "properties": {
+            "type": "DataWarehouse",
+            "typeProperties": {
+              "artifactId": "ee6bb32e-22ec-8407-40f1-532bb147cd82",
+              "endpoint": "cji3rduhkwdufeodhkz3vxlnfy-i4fhsfn4u5je3n7brrr6popei4.datawarehouse.fabric.microsoft.com",
+              "workspaceId": "00000000-0000-0000-0000-000000000000"
+            },
+            "annotations": []
+          }
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Log Pipeline Failure",
+        "dependsOn": [
+          {
+            "activity": "ForEach1",
+            "dependencyConditions": [
+              "Failed",
+              "Skipped"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "Fail",
+        "typeProperties": {
+          "message": {
+            "value": "@concat('ExecutePipeline failed. See dbo.PipelineAuditLog for run ', pipeline().RunId)",
+            "type": "Expression"
+          },
+          "errorCode": "500"
+        },
+        "name": "Fail Pipeline",
+        "dependsOn": [
+          {
+            "activity": "Log Pipeline Failure",
+            "dependencyConditions": [
+              "Succeeded",
+              "Failed"
+            ]
+          }
+        ]
       }
-    ]
+    ],
+    "variables": {
+      "vCondition": {
+        "type": "String"
+      },
+      "vQuery": {
+        "type": "String"
+      }
+    }
   }
 }
