@@ -1,0 +1,12 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "DataPipeline",
+    "displayName": "pl_silver_productorders",
+    "description": "Checks the last ExecutePipeline load in PipelineAuditLog and, if new rows landed, runs nb_silver_productorders."
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "0639453a-6831-bc92-4b63-89b351ed1f1c"
+  }
+}

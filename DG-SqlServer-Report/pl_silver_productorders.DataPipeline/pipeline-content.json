@@ -1,0 +1,108 @@
+{
+  "properties": {
+    "activities": [
+      {
+        "type": "Lookup",
+        "typeProperties": {
+          "source": {
+            "type": "DataWarehouseSource",
+            "sqlReaderQuery": "SELECT TOP 1 t.SourceSchema, t.TargetTable, t.WatermarkColumn, t.WatermarkValue, t.RowsCopied, p.StartTimeUtc\nFROM dbo.PipelineAuditLog p\nJOIN dbo.PipelineAuditLog t ON t.LogType = 'Table' AND t.ParentRunId = p.PipelineRunId\nWHERE p.LogType = 'Pipeline' AND p.PipelineName = 'ExecutePipeline'\n  AND p.Status = 'Succeeded' AND t.Status = 'Succeeded'\n  AND t.TargetTable = 'ProductOrders'\nORDER BY p.StartTimeUtc DESC",
+            "partitionOption": "None",
+            "queryTimeout": "02:00:00"
+          },
+          "datasetSettings": {
+            "type": "DataWarehouseTable",
+            "typeProperties": {
+              "schema": "dbo",
+              "table": "PipelineAuditLog"
+            },
+            "schema": [],
+            "linkedService": {
+              "name": "PipelineDB",
+              "properties": {
+                "type": "DataWarehouse",
+                "typeProperties": {
+                  "artifactId": "ee6bb32e-22ec-8407-40f1-532bb147cd82",
+                  "endpoint": "cji3rduhkwdufeodhkz3vxlnfy-i4fhsfn4u5je3n7brrr6popei4.datawarehouse.fabric.microsoft.com",
+                  "workspaceId": "00000000-0000-0000-0000-000000000000"
+                },
+                "annotations": []
+              }
+            },
+            "annotations": []
+          },
+          "firstRowOnly": true
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Get Last Load",
+        "dependsOn": []
+      },
+      {
+        "type": "IfCondition",
+        "typeProperties": {
+          "expression": {
+            "value": "@greater(int(coalesce(activity('Get Last Load').output?.firstRow?.RowsCopied, 0)), 0)",
+            "type": "Expression"
+          },
+          "ifTrueActivities": [
+            {
+              "type": "TridentNotebook",
+              "typeProperties": {
+                "notebookId": "b8ef3f05-7d9b-8c69-4f05-86cd9e0a7a8f",
+                "workspaceId": "00000000-0000-0000-0000-000000000000",
+                "parameters": {
+                  "source_table": {
+                    "value": {
+                      "value": "@activity('Get Last Load').output.firstRow.TargetTable",
+                      "type": "Expression"
+                    },
+                    "type": "string"
+                  },
+                  "watermark_column": {
+                    "value": {
+                      "value": "@coalesce(activity('Get Last Load').output.firstRow?.WatermarkColumn, 'LastUpdate')",
+                      "type": "Expression"
+                    },
+                    "type": "string"
+                  },
+                  "watermark_value": {
+                    "value": {
+                      "value": "@coalesce(activity('Get Last Load').output.firstRow?.WatermarkValue, '')",
+                      "type": "Expression"
+                    },
+                    "type": "string"
+                  }
+                }
+              },
+              "policy": {
+                "timeout": "0.12:00:00",
+                "retry": 0,
+                "retryIntervalInSeconds": 30,
+                "secureInput": false,
+                "secureOutput": false
+              },
+              "name": "Run Silver Notebook",
+              "dependsOn": []
+            }
+          ],
+          "ifFalseActivities": []
+        },
+        "name": "Has New Data",
+        "dependsOn": [
+          {
+            "activity": "Get Last Load",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
