@@ -19,21 +19,6 @@
 # META   }
 # META }
 
-# MARKDOWN ********************
-
-# # nb_03_gold : Business-ready aggregates
-# **Gold rule:** small, fast tables that answer business questions. Power BI / reports read from here.
-# 
-# | Gold table | Business question |
-# |---|---|
-# | `gold_daily_summary` | How do trips and revenue move day by day? |
-# | `gold_hourly_demand` | Which hours / weekdays are busiest? |
-# | `gold_zone_summary` | Which boroughs and zones earn the most? |
-# | `gold_payment_summary` | Card vs cash: who tips more? |
-# | `gold_top_routes` | What are the most popular routes? |
-# 
-# The last cell moves the **watermark** forward, which is what makes the next pipeline run pick the next month.
-
 # CELL ********************
 
 # MAGIC %%configure -f
@@ -83,12 +68,9 @@ def write_gold(df, table):
 # META   "language_group": "synapse_pyspark"
 # META }
 
-# MARKDOWN ********************
-
-# ### 1. Daily summary
-
 # CELL ********************
 
+# Daily summary
 df = spark.sql(f"""
 SELECT load_ym, pickup_date,
        COUNT(*)                          AS total_trips,
@@ -111,10 +93,6 @@ write_gold(df, "gold_daily_summary")
 # META   "language_group": "synapse_pyspark"
 # META }
 
-# MARKDOWN ********************
-
-# ### 2. Hourly demand by weekday
-
 # CELL ********************
 
 df = spark.sql(f"""
@@ -134,10 +112,6 @@ write_gold(df, "gold_hourly_demand")
 # META   "language": "python",
 # META   "language_group": "synapse_pyspark"
 # META }
-
-# MARKDOWN ********************
-
-# ### 3. Pickup zone / borough summary
 
 # CELL ********************
 
@@ -160,10 +134,6 @@ write_gold(df, "gold_zone_summary")
 # META   "language_group": "synapse_pyspark"
 # META }
 
-# MARKDOWN ********************
-
-# ### 4. Payment type summary
-
 # CELL ********************
 
 df = spark.sql(f"""
@@ -184,10 +154,6 @@ write_gold(df, "gold_payment_summary")
 # META   "language": "python",
 # META   "language_group": "synapse_pyspark"
 # META }
-
-# MARKDOWN ********************
-
-# ### 5. Top 100 routes of the month
 
 # CELL ********************
 
@@ -210,11 +176,6 @@ write_gold(df, "gold_top_routes")
 # META   "language": "python",
 # META   "language_group": "synapse_pyspark"
 # META }
-
-# MARKDOWN ********************
-
-# ### 6. Move the watermark forward
-# Only reached if every step above succeeded. If any cell fails, the watermark stays unchanged and the next run retries the same month.
 
 # CELL ********************
 

@@ -15,12 +15,13 @@
               "value": "@pipeline().parameters.end_ym",
               "type": "string"
             }
-          }
+          },
+          "sessionTag": "nyc_taxi"
         },
         "policy": {
           "timeout": "0.12:00:00",
-          "retry": 0,
-          "retryIntervalInSeconds": 30,
+          "retry": 3,
+          "retryIntervalInSeconds": 180,
           "secureInput": false,
           "secureOutput": false
         },
@@ -97,8 +98,8 @@
               },
               "policy": {
                 "timeout": "0.12:00:00",
-                "retry": 0,
-                "retryIntervalInSeconds": 30,
+                "retry": 2,
+                "retryIntervalInSeconds": 60,
                 "secureInput": false,
                 "secureOutput": false
               },
@@ -167,8 +168,8 @@
               },
               "policy": {
                 "timeout": "0.12:00:00",
-                "retry": 0,
-                "retryIntervalInSeconds": 30,
+                "retry": 2,
+                "retryIntervalInSeconds": 60,
                 "secureInput": false,
                 "secureOutput": false
               },
@@ -196,12 +197,13 @@
                     "value": "01",
                     "type": "string"
                   }
-                }
+                },
+                "sessionTag": "nyc_taxi"
               },
               "policy": {
                 "timeout": "0.12:00:00",
-                "retry": 0,
-                "retryIntervalInSeconds": 30,
+                "retry": 3,
+                "retryIntervalInSeconds": 180,
                 "secureInput": false,
                 "secureOutput": false
               },
@@ -229,12 +231,13 @@
                     "value": "01",
                     "type": "string"
                   }
-                }
+                },
+                "sessionTag": "nyc_taxi"
               },
               "policy": {
                 "timeout": "0.12:00:00",
-                "retry": 0,
-                "retryIntervalInSeconds": 30,
+                "retry": 3,
+                "retryIntervalInSeconds": 180,
                 "secureInput": false,
                 "secureOutput": false
               },
@@ -262,12 +265,13 @@
                     "value": "01",
                     "type": "string"
                   }
-                }
+                },
+                "sessionTag": "nyc_taxi"
               },
               "policy": {
                 "timeout": "0.12:00:00",
-                "retry": 0,
-                "retryIntervalInSeconds": 30,
+                "retry": 3,
+                "retryIntervalInSeconds": 180,
                 "secureInput": false,
                 "secureOutput": false
               },
@@ -300,6 +304,7 @@
         "type": "string",
         "defaultValue": "2024-02"
       }
-    }
+    },
+    "concurrency": 1
   }
 }
