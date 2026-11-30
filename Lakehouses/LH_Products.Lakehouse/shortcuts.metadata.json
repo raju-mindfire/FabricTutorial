@@ -1,1 +1,158 @@
-[]
+[
+  {
+    "name": "silver_yellow_trips",
+    "path": "/Files/Parquet",
+    "target": {
+      "type": "OneLake",
+      "oneLake": {
+        "path": "Tables/silver_yellow_trips",
+        "itemId": "4f75d69a-ee79-879c-41e2-c4a8da9a5d0d",
+        "workspaceId": "00000000-0000-0000-0000-000000000000",
+        "artifactType": "Lakehouse"
+      }
+    }
+  },
+  {
+    "name": "silver_yellow_rejected",
+    "path": "/Files/Parquet",
+    "target": {
+      "type": "OneLake",
+      "oneLake": {
+        "path": "Tables/silver_yellow_rejected",
+        "itemId": "4f75d69a-ee79-879c-41e2-c4a8da9a5d0d",
+        "workspaceId": "00000000-0000-0000-0000-000000000000",
+        "artifactType": "Lakehouse"
+      }
+    }
+  },
+  {
+    "name": "silver_dq_log",
+    "path": "/Files/Parquet",
+    "target": {
+      "type": "OneLake",
+      "oneLake": {
+        "path": "Tables/silver_dq_log",
+        "itemId": "4f75d69a-ee79-879c-41e2-c4a8da9a5d0d",
+        "workspaceId": "00000000-0000-0000-0000-000000000000",
+        "artifactType": "Lakehouse"
+      }
+    }
+  },
+  {
+    "name": "parquet",
+    "path": "/Files/Parquet",
+    "target": {
+      "type": "OneLake",
+      "oneLake": {
+        "path": "Files/parquet",
+        "itemId": "4f75d69a-ee79-879c-41e2-c4a8da9a5d0d",
+        "workspaceId": "00000000-0000-0000-0000-000000000000",
+        "artifactType": "Lakehouse"
+      }
+    }
+  },
+  {
+    "name": "gold_zone_summary",
+    "path": "/Files/Parquet",
+    "target": {
+      "type": "OneLake",
+      "oneLake": {
+        "path": "Tables/gold_zone_summary",
+        "itemId": "4f75d69a-ee79-879c-41e2-c4a8da9a5d0d",
+        "workspaceId": "00000000-0000-0000-0000-000000000000",
+        "artifactType": "Lakehouse"
+      }
+    }
+  },
+  {
+    "name": "gold_top_routes",
+    "path": "/Files/Parquet",
+    "target": {
+      "type": "OneLake",
+      "oneLake": {
+        "path": "Tables/gold_top_routes",
+        "itemId": "4f75d69a-ee79-879c-41e2-c4a8da9a5d0d",
+        "workspaceId": "00000000-0000-0000-0000-000000000000",
+        "artifactType": "Lakehouse"
+      }
+    }
+  },
+  {
+    "name": "gold_payment_summary",
+    "path": "/Files/Parquet",
+    "target": {
+      "type": "OneLake",
+      "oneLake": {
+        "path": "Tables/gold_payment_summary",
+        "itemId": "4f75d69a-ee79-879c-41e2-c4a8da9a5d0d",
+        "workspaceId": "00000000-0000-0000-0000-000000000000",
+        "artifactType": "Lakehouse"
+      }
+    }
+  },
+  {
+    "name": "gold_hourly_demand",
+    "path": "/Files/Parquet",
+    "target": {
+      "type": "OneLake",
+      "oneLake": {
+        "path": "Tables/gold_hourly_demand",
+        "itemId": "4f75d69a-ee79-879c-41e2-c4a8da9a5d0d",
+        "workspaceId": "00000000-0000-0000-0000-000000000000",
+        "artifactType": "Lakehouse"
+      }
+    }
+  },
+  {
+    "name": "gold_daily_summary",
+    "path": "/Files/Parquet",
+    "target": {
+      "type": "OneLake",
+      "oneLake": {
+        "path": "Tables/gold_daily_summary",
+        "itemId": "4f75d69a-ee79-879c-41e2-c4a8da9a5d0d",
+        "workspaceId": "00000000-0000-0000-0000-000000000000",
+        "artifactType": "Lakehouse"
+      }
+    }
+  },
+  {
+    "name": "ctl_load_watermark",
+    "path": "/Files/Parquet",
+    "target": {
+      "type": "OneLake",
+      "oneLake": {
+        "path": "Tables/ctl_load_watermark",
+        "itemId": "4f75d69a-ee79-879c-41e2-c4a8da9a5d0d",
+        "workspaceId": "00000000-0000-0000-0000-000000000000",
+        "artifactType": "Lakehouse"
+      }
+    }
+  },
+  {
+    "name": "bronze_yellow_trips",
+    "path": "/Files/Parquet",
+    "target": {
+      "type": "OneLake",
+      "oneLake": {
+        "path": "Tables/bronze_yellow_trips",
+        "itemId": "4f75d69a-ee79-879c-41e2-c4a8da9a5d0d",
+        "workspaceId": "00000000-0000-0000-0000-000000000000",
+        "artifactType": "Lakehouse"
+      }
+    }
+  },
+  {
+    "name": "bronze_taxi_zones",
+    "path": "/Files/Parquet",
+    "target": {
+      "type": "OneLake",
+      "oneLake": {
+        "path": "Tables/bronze_taxi_zones",
+        "itemId": "4f75d69a-ee79-879c-41e2-c4a8da9a5d0d",
+        "workspaceId": "00000000-0000-0000-0000-000000000000",
+        "artifactType": "Lakehouse"
+      }
+    }
+  }
+]

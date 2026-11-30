@@ -1,0 +1,12 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "DataPipeline",
+    "displayName": "pl_parquet_to_table",
+    "description": "Copies all *.parquet files from lh_nyc_taxi/Files/parquet into the lh_nyc_taxi table yellow_tripdata_2009 (overwrite)."
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "0e12cf4d-546c-943d-435b-7ea7fdc61fe2"
+  }
+}
